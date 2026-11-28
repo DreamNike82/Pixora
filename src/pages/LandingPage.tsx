@@ -83,13 +83,13 @@ export default function LandingPage() {
       <header className="absolute inset-x-0 top-0 z-50 border-b border-white/15">
         <div className="mx-auto flex h-24 max-w-[1340px] items-center px-5 sm:px-8">
           <Logo light />
-          <nav className="ml-auto hidden items-center gap-9 text-[13px] text-white/75 lg:flex">
+          <nav className="ml-auto hidden items-center gap-6 text-[13px] text-white/75 lg:flex xl:gap-9">
             <a href="#product" className="nav-link">Можливості</a>
             <a href="#workflow" className="nav-link">Як це працює</a>
             <a href="#pricing" className="nav-link">Тарифи</a>
             <a href="#gallery" className="nav-link">Демо-галерея</a>
           </nav>
-          <div className="ml-9 hidden items-center gap-3 lg:flex">
+          <div className="ml-6 hidden items-center gap-3 lg:flex xl:ml-9">
             {loading ? null : user ? (
               <>
                 <Link to="/dashboard" className="button button-light">Кабінет</Link>
@@ -112,9 +112,9 @@ export default function LandingPage() {
         <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(39,5,14,.94)_0%,rgba(58,9,23,.75)_48%,rgba(58,9,23,.2)_100%)]" />
         <div className="absolute inset-0 bg-[linear-gradient(0deg,rgba(41,7,15,.7)_0%,transparent_45%)]" />
         <div className="relative mx-auto flex min-h-[760px] max-w-[1340px] items-center px-5 pb-20 pt-36 sm:px-8 lg:min-h-[850px]">
-          <div className="max-w-[760px]">
+          <div className="min-w-0 max-w-[760px]">
             <p className="mb-6 flex items-center gap-3 text-[11px] uppercase tracking-[0.24em] text-[#e6c1b7]"><span className="h-px w-10 bg-[#d9a79c]" /> Онлайн-галереї для фотографів</p>
-            <h1 className="font-serif text-[56px] font-medium leading-[0.93] tracking-[-0.025em] sm:text-[74px] lg:text-[92px]">Краще, ніж просто<br /><em className="font-normal text-[#edc9c0]">фотографії</em></h1>
+            <h1 className="font-serif text-[44px] font-medium leading-[0.95] tracking-[-0.025em] min-[400px]:text-[56px] sm:text-[74px] lg:text-[92px]">Краще, ніж просто<br /><em className="font-normal text-[#edc9c0]">фотографії</em></h1>
             <p className="mt-7 max-w-[570px] text-base leading-7 text-white/72 sm:text-lg">Створюйте елегантні галереї, в яких клієнти закохуються у свої кадри, легко обирають найкращі та залишають точні коментарі.</p>
             <div className="mt-9 flex flex-wrap gap-3">
               {user ? <Link to="/dashboard" className="button button-blush">Перейти в кабінет <Icon name="arrow" size={18} /></Link> : <button onClick={startFree} className="button button-blush">Створити першу галерею <Icon name="arrow" size={18} /></button>}

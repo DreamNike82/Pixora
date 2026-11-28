@@ -83,14 +83,14 @@ export default function GalleryInsights({ gallery, published, onChange }: Props)
   return (
     <section className="pt-20 sm:pt-24">
       <div className="mx-auto grid max-w-[1240px] gap-5 px-5 sm:px-8 lg:grid-cols-[1.4fr_1fr]">
-        <div className="rounded-[24px] border border-[#ddcfc6] bg-[#f8f1eb] p-7 sm:p-9">
+        <div className="min-w-0 rounded-[24px] border border-[#ddcfc6] bg-[#f8f1eb] p-6 sm:p-9">
           <h2 className="font-serif text-3xl text-[#4d1020]">Доступ для клієнта</h2>
 
           {!published ? (
             <p className="mt-3 text-sm leading-6 text-[#766961]">Опублікуйте галерею, щоб клієнт міг відкрити її за посиланням.</p>
           ) : link ? (
             <div className="mt-5 flex flex-col gap-3 sm:flex-row">
-              <input readOnly value={link} onFocus={(e) => e.currentTarget.select()} className="w-full rounded-xl border border-[#d8c7bd] bg-white px-4 py-3 text-sm text-[#2a211e]" aria-label="Посилання для клієнта" />
+              <input readOnly value={link} onFocus={(e) => e.currentTarget.select()} className="min-w-0 w-full rounded-xl border border-[#d8c7bd] bg-white px-4 py-3 text-sm text-[#2a211e]" aria-label="Посилання для клієнта" />
               <button onClick={copyLink} className="button shrink-0 bg-[#561124] text-white">
                 <Icon name={copied ? "check" : "link"} size={16} /> {copied ? "Скопійовано" : "Копіювати"}
               </button>
@@ -117,8 +117,8 @@ export default function GalleryInsights({ gallery, published, onChange }: Props)
 
         <div className="grid grid-cols-3 gap-px self-start overflow-hidden rounded-[24px] border border-[#d9c9bf] bg-[#d9c9bf]">
           {numbers.map(([label, value]) => (
-            <div key={label} className="flex flex-col justify-center bg-[#f8f1eb] p-5 text-center">
-              <p className="font-serif text-4xl text-[#4d1020]">{value ?? "—"}</p>
+            <div key={label} className="flex flex-col justify-center bg-[#f8f1eb] p-4 text-center sm:p-5">
+              <p className="font-serif text-3xl text-[#4d1020] sm:text-4xl">{value ?? "—"}</p>
               <p className="mt-1 text-xs text-[#766961]">{label}</p>
             </div>
           ))}

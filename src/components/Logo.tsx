@@ -11,7 +11,7 @@ export default function Logo({ light = false, href = "#top" }: Props) {
   const content = (
     <>
       <span className="logo-mark"><img src={pixoraEmblem} alt="" /></span>
-      <span><strong className="block font-serif text-[25px] font-semibold leading-none tracking-[0.17em]">PIXORA</strong><small className="mt-1 block text-[7px] uppercase tracking-[0.2em] opacity-60">Галереї, які запам’ятовують</small></span>
+      <span><strong className="block font-serif text-[25px] font-semibold leading-none tracking-[0.17em]">PIXORA</strong><small className="mt-1 block text-[8px] uppercase tracking-[0.18em] opacity-70">Галереї, які запам’ятовують</small></span>
     </>
   );
 

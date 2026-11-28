@@ -72,9 +72,9 @@ export default function GalleryPage() {
   // Фото без адреси ставимо в обробку (POST .../photos/process) — по одному разу на фото
   const processed = useRef<Set<string>>(new Set());
   useEffect(() => {
-    const fresh = missingUrl.map((p) => p.id).filter((pid) => !processed.current.has(pid));
+    const fresh = missingUrl.filter((p) => p.masterKey && !processed.current.has(p.id));
     if (fresh.length === 0) return;
-    fresh.forEach((pid) => processed.current.add(pid));
+    fresh.forEach((p) => processed.current.add(p.id));
     photosApi.process(id, fresh).catch(() => {});
   }, [missingUrl, id]);
 
@@ -148,25 +148,36 @@ export default function GalleryPage() {
     }
   };
 
-  // POST .../photos/process { photoIds } — сервер накладає водяний знак (зі знака в профілі, якщо watermarkEnabled) і робить ресайз
+  // POST .../photos/process — бекенд приймає по одному фото: { photoId, masterKey, originalName, fileSize }
   const applyWatermark = async () => {
-    const ids = selectMode && selected.size > 0 ? [...selected] : photos.map((p) => p.id);
-    if (ids.length === 0) return;
+    const targets = selectMode && selected.size > 0 ? photos.filter((p) => selected.has(p.id)) : photos;
+    if (targets.length === 0) return;
     setProcessing(true);
     setInfo(null);
     setNotice(null);
     try {
-      const job = await photosApi.process(id, ids);
-      setInfo(`Обробку запущено для ${ids.length} фото${job?.status ? ` (${job.status})` : ""}. Оновлюємо галерею…`);
-      setTimeout(load, 3000);
-      setTimeout(load, 10000);
+      const res = await photosApi.process(id, targets);
+      const problems: string[] = [];
+      if (res.skipped.length > 0) {
+        problems.push(`${res.skipped.length} фото пропущено: сервер не повернув ключ оригіналу (masterKey)`);
+      }
+      if (res.failed.length > 0) {
+        const first = res.failed[0];
+        problems.push(`${res.failed.length} фото відхилено сервером (напр. «${first.name}»: ${first.error})`);
+      }
+      if (res.started > 0) {
+        setInfo(`Обробку запущено для ${res.started} фото. Оновлюємо галерею…`);
+        setTimeout(load, 3000);
+        setTimeout(load, 10000);
+      }
+      if (problems.length > 0) {
+        const origin = res.failed.some((f) => /origin/i.test(f.error))
+          ? ` Власнику бекенду потрібно додати ${window.location.origin} до дозволених origin.`
+          : "";
+        setNotice(`Не все вдалося обробити: ${problems.join("; ")}.${origin}`);
+      }
     } catch (e) {
-      const msg = e instanceof Error ? e.message : "невідома помилка";
-      setNotice(
-        /origin/i.test(msg)
-          ? `Не вдалося запустити обробку: сервер відхилив запит (${msg}). Власнику бекенду потрібно додати ${window.location.origin} до дозволених origin — доки цього не зроблено, водяні знаки не накладаються.`
-          : `Не вдалося запустити обробку: ${msg}`,
-      );
+      setNotice(`Не вдалося запустити обробку: ${e instanceof Error ? e.message : "невідома помилка"}`);
     } finally {
       setProcessing(false);
     }
@@ -301,7 +312,7 @@ export default function GalleryPage() {
                     {sections.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                   </select>
                 </label>
-                <div className="flex flex-1 gap-2">
+                <div className="flex min-w-0 flex-1 gap-2">
                   <input value={newSection} onChange={(e) => setNewSection(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addSection()} placeholder="Новий розділ, напр. «Ранок нареченої»" className="w-full rounded-xl border border-[#d8c7bd] bg-white px-4 py-3 text-sm text-[#2a211e]" aria-label="Назва нового розділу" />
                   <button onClick={addSection} className="button shrink-0 border border-[#d8c7bd] text-[#6e605a]"><Icon name="plus" size={16} /> Додати</button>
                 </div>
@@ -310,7 +321,7 @@ export default function GalleryPage() {
                 onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
                 onDragLeave={() => setDragging(false)}
                 onDrop={onDrop}
-                className={`rounded-[24px] border-2 border-dashed p-10 text-center transition sm:p-14 ${dragging ? "border-[#71142a] bg-[#71142a]/5" : "border-[#cdb9ae] bg-[#f8f1eb]"}`}
+                className={`rounded-[24px] border-2 border-dashed p-6 text-center transition sm:p-14 ${dragging ? "border-[#71142a] bg-[#71142a]/5" : "border-[#cdb9ae] bg-[#f8f1eb]"}`}
               >
                 <span className="mx-auto mb-5 grid h-12 w-12 place-items-center rounded-full border border-[#cba9a0] text-[#711429]"><Icon name="image" size={21} /></span>
                 <p className="font-serif text-3xl text-[#4d1020]">Перетягніть фото сюди</p>
@@ -353,7 +364,7 @@ export default function GalleryPage() {
                   <h2 className="section-title section-title-light">Фото <em>галереї</em></h2>
                 </div>
                 <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
-                  <div className="ml-auto flex flex-wrap gap-2">
+                  <div className="flex flex-wrap gap-2 sm:ml-auto">
                     {selectMode ? (
                       <>
                         <button onClick={deleteSelected} disabled={selected.size === 0} className="button button-blush disabled:opacity-50"><Icon name="trash" size={16} /> Видалити ({selected.size})</button>
@@ -385,18 +396,18 @@ export default function GalleryPage() {
                       ) : (
                         <div className="grid h-full place-items-center px-3 text-center text-xs text-white/50">{isPending(photo) ? "Обробляється…" : "Немає адреси фото"}</div>
                       )}
-                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 to-transparent opacity-0 transition group-hover:opacity-100" />
-                      <p className="pointer-events-none absolute bottom-3 left-3 right-36 truncate text-xs text-white opacity-0 transition group-hover:opacity-100">{photo.filename}</p>
+                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 to-transparent opacity-0 transition group-hover:opacity-100 [@media(hover:none)]:opacity-100" />
+                      <p className="pointer-events-none absolute bottom-3 left-3 right-36 hidden truncate text-xs text-white opacity-0 transition group-hover:opacity-100 sm:block">{photo.filename}</p>
                       {selectMode && (
                         <span className={`pointer-events-none absolute left-3 top-3 grid h-7 w-7 place-items-center rounded-full border-2 ${selected.has(photo.id) ? "border-[#e8beb5] bg-[#e8beb5] text-[#511021]" : "border-white/80 bg-black/20 text-transparent"}`}><Icon name="check" size={14} /></span>
                       )}
                       {!selectMode && (
-                        <button onClick={() => deletePhoto(photo)} className="absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-full bg-white/85 text-[#661225] opacity-0 backdrop-blur transition group-hover:opacity-100 focus:opacity-100" aria-label={`Видалити фото ${photo.filename}`}>
+                        <button onClick={() => deletePhoto(photo)} className="absolute right-2 top-2 grid h-9 w-9 place-items-center rounded-full bg-white/85 text-[#661225] opacity-0 backdrop-blur transition group-hover:opacity-100 focus:opacity-100 sm:right-3 sm:top-3 [@media(hover:none)]:opacity-100" aria-label={`Видалити фото ${photo.filename}`}>
                         <Icon name="trash" size={16} />
                       </button>
                       )}
                       {!selectMode && photo.url && (
-                        <button onClick={() => setCover(photo)} disabled={gallery.coverUrl === photo.url} className={`absolute bottom-3 right-3 rounded-full px-3 py-1.5 text-[11px] backdrop-blur transition focus:opacity-100 ${gallery.coverUrl === photo.url ? "bg-[#e8beb5] text-[#511021] opacity-100" : "bg-white/85 text-[#661225] opacity-0 group-hover:opacity-100"}`}>
+                        <button onClick={() => setCover(photo)} disabled={gallery.coverUrl === photo.url} className={`absolute bottom-2 left-2 right-2 truncate rounded-full px-3 py-1.5 text-center text-[11px] backdrop-blur transition focus:opacity-100 sm:bottom-3 sm:left-auto sm:right-3 sm:max-w-[calc(100%-1.5rem)] ${gallery.coverUrl === photo.url ? "bg-[#e8beb5] text-[#511021] opacity-100" : "bg-white/85 text-[#661225] opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100"}`}>
                           {gallery.coverUrl === photo.url ? "Обкладинка" : "Зробити обкладинкою"}
                         </button>
                       )}

@@ -48,8 +48,8 @@ export default function Lightbox({ photos, index, onChange, onClose, watermarkTe
       onContextMenu={(e) => e.preventDefault()}
     >
       <div className="absolute inset-x-0 top-0 flex items-center justify-between px-5 py-4 text-white/80 sm:px-8">
-        <p className="truncate pr-4 text-sm">{photo.filename} <span className="ml-2 text-white/45">{index + 1} / {count}</span></p>
-        <div className="flex items-center gap-2">
+        <p className="min-w-0 flex-1 truncate pr-4 text-sm">{photo.filename} <span className="ml-2 text-white/45">{index + 1} / {count}</span></p>
+        <div className="flex shrink-0 items-center gap-2">
           {renderActions?.(photo)}
           <button onClick={onClose} className="grid h-10 w-10 place-items-center rounded-full bg-white/10 transition hover:bg-white/20" aria-label="Закрити перегляд">
             <Icon name="close" size={20} />
@@ -69,13 +69,13 @@ export default function Lightbox({ photos, index, onChange, onClose, watermarkTe
       )}
 
       {/* inline-block, щоб знак накривав рівно площу фото, а не весь екран */}
-      <div className="relative inline-block max-h-[82vh] max-w-[92vw]">
+      <div className="relative inline-block max-h-[82dvh] max-w-[92vw]">
         <img
           key={photo.id}
           src={photo.url}
           alt={photo.filename}
           draggable={false}
-          className="block max-h-[82vh] max-w-[92vw] select-none object-contain"
+          className="block max-h-[82dvh] max-w-[92vw] select-none object-contain"
         />
         {watermarkText && !photo.watermarked && <Watermark text={watermarkText} imageUrl={watermarkImage} />}
       </div>
