@@ -22,7 +22,12 @@ export const setUnauthorizedHandler = (fn: (() => void) | null) => {
 }
 
 // Бекенд повертає «Ошибка валидации» + деталі в окремому полі — показуємо їх, щоб було видно, яке поле не пройшло
-function errorMessage(data: any, status: number): string {
+function errorMessage(data: any, status: number, path = ''): string {
+  if (status === 401) {
+    if (path.startsWith('/api/auth/login')) return 'Невірний email або пароль'
+    if (path.startsWith('/api/admin')) return 'Сесія закінчилась. Увійдіть знову'
+    if (path.startsWith('/api/auth/me')) return 'Ви не авторизовані'
+  }
   if (status === 413) return 'Файл завеликий для сервера. Зменшіть розмір зображення'
   const base: string = data?.message ?? data?.error ?? `HTTP ${status}`
   if (!data || typeof data !== 'object') return base
@@ -59,7 +64,7 @@ export async function api<T = unknown>(
     // 401 на адмінських роутах = сесія закінчилась. /api/auth/* і /api/client/* не чіпаємо:
     // там 401 — звичайна ситуація (гість / галерея під PIN-кодом).
     if (res.status === 401 && path.startsWith('/api/admin')) onUnauthorized?.()
-    throw new ApiError(res.status, errorMessage(data, res.status))
+    throw new ApiError(res.status, errorMessage(data, res.status, path))
   }
   return data as T
 }
@@ -96,7 +101,7 @@ export async function downloadArchive(path: string, fallbackName = 'gallery.zip'
   if (!res.ok) {
     const data = await res.json().catch(() => null)
     if (res.status === 401 && path.startsWith('/api/admin')) onUnauthorized?.()
-    throw new ApiError(res.status, errorMessage(data, res.status))
+    throw new ApiError(res.status, errorMessage(data, res.status, path))
   }
 
   const type = res.headers.get('content-type') ?? ''

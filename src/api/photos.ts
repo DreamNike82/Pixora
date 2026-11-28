@@ -1,4 +1,4 @@
-import { api } from './client'
+import { api, ApiError } from './client'
 
 // Документація гарантує лише { id, url, filename } (відповідь завантаження). У списку фото (GET галереї)
 // поля описані як "[...]", тому адресу зображення шукаємо серед відомих варіантів назв.
@@ -62,6 +62,7 @@ export type ProcessResult = {
   started: number // скільки фото успішно поставлено в обробку
   skipped: string[] // фото без masterKey — сервер не віддав ключ оригіналу
   failed: { name: string; error: string }[]
+  serverError?: string // сервер відповів 5xx — решту запитів не надсилали, щоб не навантажувати його
 }
 
 export const isPending = (p: Photo) => !p.url && (!p.rawKeys || /PROCESS|PENDING|UPLOAD|QUEUE/i.test(p.status ?? ''))
@@ -122,7 +123,7 @@ export const photosApi = {
       else queue.push(p)
     }
     const worker = async () => {
-      while (queue.length > 0) {
+      while (queue.length > 0 && !result.serverError) {
         const p = queue.shift()!
         try {
           await api(`/api/admin/galleries/${galleryId}/photos/process`, {
@@ -131,7 +132,10 @@ export const photosApi = {
           })
           result.started++
         } catch (e) {
-          result.failed.push({ name: p.filename, error: e instanceof Error ? e.message : 'помилка' })
+          const message = e instanceof Error ? e.message : 'помилка'
+          result.failed.push({ name: p.filename, error: message })
+          // 5xx = збій на бекенді: однакові повтори для інших фото лише засмітять його
+          if (e instanceof ApiError && e.status >= 500) result.serverError = message
         }
       }
     }

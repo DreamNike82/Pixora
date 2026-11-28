@@ -7,7 +7,7 @@ export default function ProtectedRoute({ children }: { children: ReactNode }) {
 
   // Поки перевіряємо сесію, нічого не показуємо, щоб не «блимало» редіректом
   if (loading) {
-    return <div className="grid min-h-screen place-items-center bg-[#f7f0e9] text-sm text-[#766961]">Завантаження…</div>;
+    return <div className="grid min-h-dvh place-items-center bg-[#f7f0e9] text-sm text-[#766961]">Завантаження…</div>;
   }
   if (!user) return <Navigate to="/" replace />;
 

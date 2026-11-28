@@ -12,12 +12,20 @@ const plans: { tier: CheckoutTier; name: string; price: string; items: string[] 
   { tier: "STUDIO", name: "Studio", price: "$45", items: ["1 TB сховища", "Усі можливості Pro", "Командний доступ", "Пріоритетна підтримка"] },
 ];
 
-const formatBytes = (bytes: number) => {
+// Сервер може не повернути число (поле відсутнє / null / рядок) — тоді показуємо «—» замість падіння сторінки
+const toNum = (v: unknown): number | undefined => {
+  const n = typeof v === "string" ? Number(v) : (v as number);
+  return typeof n === "number" && Number.isFinite(n) ? n : undefined;
+};
+
+const formatBytes = (bytes?: number | null) => {
+  const value = toNum(bytes);
+  if (value === undefined) return "—";
   const units = ["Б", "КБ", "МБ", "ГБ", "ТБ"];
   let i = 0;
-  let n = bytes;
+  let n = Math.max(0, value);
   while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
-  return `${n.toFixed(i > 1 ? 1 : 0)} ${units[i]}`;
+  return `${n?.toFixed?.(i > 1 ? 1 : 0) ?? "—"} ${units[i]}`;
 };
 
 export default function BillingPage() {
@@ -39,7 +47,7 @@ export default function BillingPage() {
         setParams({}, { replace: true });
       }
       billingApi.status().then(setStatus).catch((e) => setError(e instanceof Error ? e.message : "Не вдалося завантажити тариф"));
-      billingApi.syncStorage().then(setStorage).catch(() => {});
+      billingApi.syncStorage().then((s) => setStorage(s ?? {} as StorageUsage)).catch(() => {});
     })();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -55,7 +63,9 @@ export default function BillingPage() {
   };
 
   const currentTier = status?.tier?.toUpperCase();
-  const percent = storage ? Math.min(100, (storage.usedBytes / storage.limitBytes) * 100) : 0;
+  const used = toNum(storage?.usedBytes);
+  const limit = toNum(storage?.limitBytes);
+  const percent = used !== undefined && limit ? Math.min(100, Math.max(0, (used / limit) * 100)) : 0;
 
   return (
     <AppShell eyebrow="Кабінет фотографа" title={<>Ваш <em className="font-normal text-[#edc9c0]">тариф</em></>} subtitle={status ? `Поточний план: ${status.tier}${status.active ? "" : " (неактивний)"}` : undefined}>
@@ -69,14 +79,14 @@ export default function BillingPage() {
               <h2 className="font-serif text-3xl text-[#4d1020]">Сховище</h2>
               {storage ? (
                 <>
-                  <p className="mt-3 text-sm text-[#766961]">Використано {formatBytes(storage.usedBytes)} із {formatBytes(storage.limitBytes)}</p>
+                  <p className="mt-3 text-sm text-[#766961]">Використано {formatBytes(storage?.usedBytes)} із {formatBytes(storage?.limitBytes)}</p>
                   <div className="mt-4 h-2 overflow-hidden rounded bg-[#e6d9d0]"><div className={`h-full ${percent > 90 ? "bg-[#71142a]" : "bg-[#c98e82]"}`} style={{ width: `${percent}%` }} /></div>
                 </>
               ) : <p className="mt-3 text-sm text-[#766961]">Рахуємо…</p>}
             </div>
             <div className="rounded-[24px] border border-[#ddcfc6] bg-[#f8f1eb] p-7 sm:p-9">
               <h2 className="font-serif text-3xl text-[#4d1020]">Підписка</h2>
-              <p className="mt-3 text-sm text-[#766961]">{status?.expiresAt ? `Діє до ${new Date(status.expiresAt).toLocaleDateString("uk-UA")}` : "Керуйте карткою та рахунками у Stripe."}</p>
+              <p className="mt-3 text-sm text-[#766961]">{status?.expiresAt && !Number.isNaN(new Date(status.expiresAt).getTime()) ? `Діє до ${new Date(status.expiresAt).toLocaleDateString("uk-UA")}` : "Керуйте карткою та рахунками у Stripe."}</p>
               <button onClick={() => go("portal", billingApi.portal)} disabled={busy !== null} className="button mt-5 border border-[#d8c7bd] text-[#6e605a] disabled:opacity-60">
                 {busy === "portal" ? "Відкриваємо…" : "Керувати оплатою"}
               </button>

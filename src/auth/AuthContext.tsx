@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { authApi } from '../api/auth'
-import { setUnauthorizedHandler } from '../api/client'
+import { ApiError, setUnauthorizedHandler } from '../api/client'
 import type { LoginPayload, RegisterPayload, User } from '../api/auth'
 
 type AuthState = {
@@ -35,7 +35,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(async (data: LoginPayload) => {
     await authApi.login(data)
-    setUser(await authApi.me()) // /login повертає лише id та email, а /me ще й tier
+    try {
+      setUser(await authApi.me()) // /login повертає лише id та email, а /me ще й tier
+    } catch (e) {
+      // Вхід пройшов, а /me каже 401 — браузер не зберіг сесійну куку (заблоковані сторонні cookie або CORS)
+      if (e instanceof ApiError && e.status === 401) {
+        throw new Error('Вхід виконано, але браузер не зберіг сесію. Дозвольте cookie для цього сайту й повторіть спробу')
+      }
+      throw e
+    }
   }, [])
 
   const register = useCallback(

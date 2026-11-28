@@ -83,7 +83,7 @@ export type CreateGalleryPayload = {
 export type UpdateGalleryPayload = {
   status?: GalleryStatus
   coverUrl?: string
-  settings?: { downloadEnabled?: boolean }
+  settings?: { downloadEnabled?: boolean; watermarkEnabled?: boolean }
   allowDownload?: boolean // плоске поле моделі Gallery на бекенді (settings.downloadEnabled з документації може ігноруватися)
 }
 
@@ -94,13 +94,17 @@ export type UpdateGalleryPayload = {
  */
 export function buildUpdate(
   gallery: GalleryDetails,
-  patch: { status?: GalleryStatus; coverUrl?: string; downloadEnabled?: boolean },
+  patch: { status?: GalleryStatus; coverUrl?: string; downloadEnabled?: boolean; watermarkEnabled?: boolean },
 ): UpdateGalleryPayload {
   const coverUrl = patch.coverUrl ?? gallery.coverUrl ?? gallery.photos.find((p) => p.url)?.url
   return {
     status: patch.status ?? gallery.status ?? 'DRAFT',
     ...(coverUrl ? { coverUrl } : {}),
-    settings: { downloadEnabled: patch.downloadEnabled ?? gallery.settings.downloadEnabled ?? true },
+    settings: {
+      downloadEnabled: patch.downloadEnabled ?? gallery.settings.downloadEnabled ?? true,
+      // watermarkEnabled шлемо лише коли його змінюють: сервер може не знати цього поля
+      ...(patch.watermarkEnabled !== undefined ? { watermarkEnabled: patch.watermarkEnabled } : {}),
+    },
   }
 }
 

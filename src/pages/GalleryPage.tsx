@@ -40,6 +40,7 @@ export default function GalleryPage() {
   const [notice, setNotice] = useState<string | null>(null); // помилки показуємо на сторінці, а не через alert
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [watermarkSaving, setWatermarkSaving] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -157,6 +158,12 @@ export default function GalleryPage() {
     setNotice(null);
     try {
       const res = await photosApi.process(id, targets);
+      if (res.serverError) {
+        setNotice(
+          `Сервер повернув внутрішню помилку (${res.serverError}) під час обробки фото. Запит сформовано правильно, збій на стороні бекенда — розгляньте його логи для /photos/process. Повторні запити зупинено. Водяний знак при цьому показується у перегляді галереї.`,
+        );
+        return;
+      }
       const problems: string[] = [];
       if (res.skipped.length > 0) {
         problems.push(`${res.skipped.length} фото пропущено: сервер не повернув ключ оригіналу (masterKey)`);
@@ -170,16 +177,49 @@ export default function GalleryPage() {
         setTimeout(load, 3000);
         setTimeout(load, 10000);
       }
-      if (problems.length > 0) {
-        const origin = res.failed.some((f) => /origin/i.test(f.error))
-          ? ` Власнику бекенду потрібно додати ${window.location.origin} до дозволених origin.`
-          : "";
-        setNotice(`Не все вдалося обробити: ${problems.join("; ")}.${origin}`);
-      }
+      if (problems.length > 0) setNotice(`Не все вдалося обробити: ${problems.join("; ")}.`);
     } catch (e) {
       setNotice(`Не вдалося запустити обробку: ${e instanceof Error ? e.message : "невідома помилка"}`);
     } finally {
       setProcessing(false);
+    }
+  };
+
+  // Вмикає/вимикає водяні знаки для цієї галереї (бачить і фотограф, і клієнт).
+  // 1) PATCH галереї: settings.watermarkEnabled. 2) Якщо сервер це поле не зберіг — PATCH профілю (задокументований watermarkEnabled).
+  const toggleWatermark = async () => {
+    if (!gallery) return;
+    const next = !watermark;
+    setWatermarkSaving(true);
+    setNotice(null);
+    setInfo(null);
+    const done = (text: string) => setInfo(text);
+    try {
+      let savedOnGallery = false;
+      try {
+        await galleriesApi.update(id, buildUpdate(gallery, { watermarkEnabled: next }));
+        const fresh = await galleriesApi.get(id);
+        savedOnGallery = fresh.settings.watermarkEnabled === next;
+        if (savedOnGallery) setGallery((g) => (g ? { ...g, settings: { ...g.settings, watermarkEnabled: next } } : g));
+      } catch {
+        savedOnGallery = false; // сервер відхилив невідоме поле — пробуємо профіль
+      }
+
+      if (savedOnGallery) {
+        done(next ? "Водяні знаки увімкнено для цієї галереї." : "Водяні знаки вимкнено для цієї галереї.");
+        return;
+      }
+
+      if (!profile) throw new Error("не вдалося завантажити профіль фотографа");
+      await profileApi.update({ name: profile.name, bio: profile.bio, instagram: profile.instagram, watermarkEnabled: next });
+      setProfile({ ...profile, watermarkEnabled: next });
+      // Прибираємо значення галереї, щоб діяв профільний перемикач
+      setGallery((g) => (g ? { ...g, settings: { ...g.settings, watermarkEnabled: undefined } } : g));
+      done(`${next ? "Водяні знаки увімкнено" : "Водяні знаки вимкнено"} у профілі — це діє на всі ваші галереї (сервер не зберігає цей параметр окремо для галереї).`);
+    } catch (e) {
+      setNotice(`Не вдалося змінити водяні знаки: ${e instanceof Error ? e.message : "невідома помилка"}`);
+    } finally {
+      setWatermarkSaving(false);
     }
   };
 
@@ -373,7 +413,21 @@ export default function GalleryPage() {
                     ) : (
                       <button onClick={() => setSelectMode(true)} className="button button-ghost">Вибрати кілька</button>
                     )}
-                    <button onClick={applyWatermark} disabled={processing} className="button button-ghost disabled:opacity-50">
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={watermark}
+                      onClick={toggleWatermark}
+                      disabled={watermarkSaving}
+                      title={watermark ? "Приховати водяні знаки на фото" : "Показати водяні знаки на фото"}
+                      className="button button-ghost disabled:opacity-50"
+                    >
+                      <span className={`relative inline-block h-5 w-9 shrink-0 rounded-full transition ${watermark ? "bg-[#e8beb5]" : "bg-white/25"}`}>
+                        <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${watermark ? "left-[18px]" : "left-0.5"}`} />
+                      </span>
+                      {watermarkSaving ? "Зберігаємо…" : watermark ? "Знаки: увімк." : "Знаки: вимк."}
+                    </button>
+                    <button onClick={applyWatermark} disabled={processing || !watermark} title={watermark ? undefined : "Спочатку увімкніть водяні знаки"} className="button button-ghost disabled:opacity-50">
                       {processing ? "Запускаємо…" : selectMode && selected.size > 0 ? `Накласти водяний знак (${selected.size})` : "Накласти водяний знак"}
                     </button>
                   </div>
